@@ -1,3 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Roguelike</title>
+    <style>
+body {
+    background-color: #222;
+    color: #eee;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    font-family: monospace;
+}
+
+#game-container {
+    position: relative;
+    text-align: center;
+}
+
+#status {
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+canvas {
+    border: 4px solid #555;
+    background-color: #000;
+}
+
+#message {
+    margin-top: 10px;
+    height: auto;
+    white-space: pre-line;
+}
+
+#overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 32px;
+    font-weight: bold;
+}
+
+#overlay.hidden {
+    display: none;
+}
+
+button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 18px;
+    cursor: pointer;
+}
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="status">HP: <span id="hp">20</span>/20 | Enemies: <span id="enemy-count">0</span> | Seed: <span id="seed-val">0</span></div>
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        <div id="message">Arrow keys to move</div>
+        <div id="overlay" class="hidden">
+            <div id="result-text"></div>
+            <button onclick="location.reload()">Retry</button>
+        </div>
+    </div>
+    <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const hpDisplay = document.getElementById('hp');
@@ -15,9 +92,27 @@ const ENEMY_TYPES = [
     { name: 'Orc', symbol: 'O', color: '#f44', hp: 12, atk: 3, weight: 0.3 },
 ];
 
+const ITEM_TYPES = [
+    { name: 'Healing Potion', symbol: '!', color: '#f0f', weight: 0.6, effect: (p) => {
+        const heal = 8;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        return `You drank a Healing Potion! HP restored. (HP: ${p.hp}/${p.maxHp})`;
+    }},
+    { name: 'Strength Potion', symbol: '+', color: '#ff0', weight: 0.25, effect: (p) => {
+        p.atk += 1;
+        return `You drank a Strength Potion! ATK increased to ${p.atk}.`;
+    }},
+    { name: 'Health Fruit', symbol: '*', color: '#0f0', weight: 0.15, effect: (p) => {
+        p.maxHp += 5;
+        p.hp += 5;
+        return `You ate a Health Fruit! Max HP increased to ${p.maxHp}. (HP: ${p.hp}/${p.maxHp})`;
+    }},
+];
+
 let MAP = [];
 let player = {};
 let enemies = [];
+let items = [];
 let messageHistory = [];
 
 // Seeded Random
@@ -51,6 +146,7 @@ function initGame() {
     spawnPlayer();
     ensureReachability();
     spawnEnemies();
+    spawnItems();
     draw();
 }
 
@@ -158,6 +254,73 @@ function spawnEnemies() {
     }
 }
 
+function spawnItems() {
+    items = [];
+    const reachableTiles = [];
+    const visited = new Set();
+    const queue = [{x: player.x, y: player.y}];
+    visited.add(`${player.x},${player.y}`);
+    
+    const tilesByDist = [];
+
+    while(queue.length > 0) {
+        const {x, y} = queue.shift();
+        const dist = Math.abs(x - player.x) + Math.abs(y - player.y);
+        reachableTiles.push({x, y, dist});
+        if (dist <= 10) {
+            tilesByDist.push({x, y});
+        }
+        for (const [dx, dy] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE && MAP[ny][nx] === 0 && !visited.has(`${nx},${ny}`)) {
+                visited.add(`${nx},${ny}`);
+                queue.push({x: nx, y: ny});
+            }
+        }
+    }
+
+    const itemCount = 3 + Math.floor(randomFunc() * 3);
+    let spawned = 0;
+
+    // Guaranteed item within distance 10
+    const nearTiles = tilesByDist.filter(t => t.x !== player.x || t.y !== player.y);
+    if (nearTiles.length > 0) {
+        const tile = nearTiles[Math.floor(randomFunc() * nearTiles.length)];
+        if (!enemies.some(e => e.x === tile.x && e.y === tile.y)) {
+            const type = getRandomItemType();
+            items.push({ ...type, x: tile.x, y: tile.y });
+            spawned++;
+        }
+    }
+
+    // Remaining items
+    let attempts = 0;
+    while (spawned < itemCount && attempts < 500) {
+        attempts++;
+        const tile = reachableTiles[Math.floor(randomFunc() * reachableTiles.length)];
+        const x = tile.x;
+        const y = tile.y;
+
+        if ((x !== player.x || y !== player.y) && 
+            !enemies.some(e => e.x === x && e.y === y) && 
+            !items.some(i => i.x === x && i.y === y)) {
+            const type = getRandomItemType();
+            items.push({ ...type, x: x, y: y });
+            spawned++;
+        }
+    }
+}
+
+function getRandomItemType() {
+    const rand = randomFunc();
+    let cumulativeWeight = 0;
+    for (const type of ITEM_TYPES) {
+        cumulativeWeight += type.weight;
+        if (rand < cumulativeWeight) return type;
+    }
+    return ITEM_TYPES[0];
+}
+
 function getRandomEnemyType() {
     const rand = randomFunc();
     let cumulativeWeight = 0;
@@ -214,6 +377,13 @@ function draw() {
         ctx.textBaseline = 'middle';
         ctx.fillText(enemy.symbol, enemy.x * TILE_SIZE + TILE_SIZE / 2, enemy.y * TILE_SIZE + TILE_SIZE / 2);
     });
+    items.forEach(item => {
+        ctx.fillStyle = item.color;
+        ctx.font = '20px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.symbol, item.x * TILE_SIZE + TILE_SIZE / 2, item.y * TILE_SIZE + TILE_SIZE / 2);
+    });
     ctx.fillStyle = player.color;
     ctx.fillRect(player.x * TILE_SIZE + 4, player.y * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
     ctx.fillStyle = '#000';
@@ -223,6 +393,16 @@ function draw() {
     ctx.fillText(player.symbol, player.x * TILE_SIZE + TILE_SIZE / 2, player.y * TILE_SIZE + TILE_SIZE / 2);
     hpDisplay.innerText = player.hp;
     enemyCountDisplay.innerText = enemies.length;
+}
+
+function checkItemPickup() {
+    const itemIndex = items.findIndex(i => i.x === player.x && i.y === player.y);
+    if (itemIndex !== -1) {
+        const item = items[itemIndex];
+        const msg = item.effect(player);
+        addMessage(msg);
+        items.splice(itemIndex, 1);
+    }
 }
 
 function movePlayer(dx, dy) {
@@ -236,6 +416,7 @@ function movePlayer(dx, dy) {
     } else {
         player.x = nx;
         player.y = ny;
+        checkItemPickup();
     }
     enemyTurn();
     draw();
@@ -301,3 +482,6 @@ window.addEventListener('keydown', e => {
 });
 
 initGame();
+    </script>
+</body>
+</html>

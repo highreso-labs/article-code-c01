@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2Dローグライク</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0d0d12;
+        color: #e8e8f0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 16px;
+      }
+      h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: 0.05em; }
+      #game {
+        border: 1px solid #2a2a35;
+        background: #000;
+        image-rendering: pixelated;
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+      }
+      #status { font-size: 13px; color: #9aa0b4; min-height: 18px; }
+      #hint { font-size: 12px; color: #5a5f70; text-align: center; line-height: 1.8; }
+      kbd {
+        background: #1a1a22;
+        border: 1px solid #33333f;
+        border-bottom-width: 2px;
+        border-radius: 3px;
+        padding: 1px 5px;
+        font-size: 11px;
+        color: #c8ccd8;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>2D ROGUELIKE <span style="color:#5a5f70">— M1</span></h1>
+    <canvas id="game"></canvas>
+    <div id="status"></div>
+    <div id="hint">
+      移動: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> または
+      <kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>
+      （斜め <kbd>Y</kbd><kbd>U</kbd><kbd>B</kbd><kbd>N</kbd>）
+    </div>
+    <script>"use strict";(()=>{var S=Object.defineProperty;var I=(a,t,e)=>t in a?S(a,t,{enumerable:!0,configurable:!0,writable:!0,value:e}):a[t]=e;var i=(a,t,e)=>I(a,typeof t!="symbol"?t+"":t,e);var m={wall:{walkable:!1,symbol:"\u2588",color:"#34343f",fg:"#4a4a58"},floor:{walkable:!0,symbol:"\xB7",color:"#16161c",fg:"#2c2c36"}};var p=class{constructor(t,e,r="wall"){i(this,"width");i(this,"height");i(this,"tiles");this.width=t,this.height=e,this.tiles=Array.from({length:e},()=>Array.from({length:t},()=>r))}inBounds(t,e){return t>=0&&e>=0&&t<this.width&&e<this.height}get(t,e){return this.tiles[e][t]}set(t,e,r){this.tiles[e][t]=r}isWalkable(t,e){return this.inBounds(t,e)?m[this.get(t,e)].walkable:!1}};var w=["##############################","#............................#","#............................#","#...######..........######...#","#...#....#..........#....#...#","#...#....#..........#....#...#","#...######..........######...#","#............................#","#............##..............#","#............##..............#","#............................#","#...######..........######...#","#...#....#..........#....#...#","#...#....#..........#....#...#","#...######..........######...#","#............................#","##############################"];function C(){let a=w.length,t=Math.max(...w.map(r=>r.length)),e=new p(t,a,"wall");for(let r=0;r<a;r++){let o=w[r];for(let n=0;n<o.length;n++)o[n]==="."&&e.set(n,r,"floor")}return e}function D(a){for(let t=0;t<a.height;t++)for(let e=0;e<a.width;e++)if(a.isWalkable(e,t))return{x:e,y:t};return{x:0,y:0}}var y=class{constructor(t,e,r,o,n=1){i(this,"x");i(this,"y");i(this,"hp");i(this,"maxHp");i(this,"symbol");i(this,"color");this.x=t,this.y=e,this.symbol=r,this.color=o,this.hp=n,this.maxHp=n}get pos(){return{x:this.x,y:this.y}}};var c=class extends y{constructor(t,e){super(t,e,"@","#ffd24a",30)}};var u=class{constructor(t,e=24){i(this,"ctx");i(this,"canvas");i(this,"tileSize");let r=t.getContext("2d");if(!r)throw new Error("Canvas 2D context \u3092\u53D6\u5F97\u3067\u304D\u307E\u305B\u3093");this.ctx=r,this.canvas=t,this.tileSize=e}render(t,e,r){let{ctx:o,tileSize:n}=this;o.clearRect(0,0,this.canvas.width,this.canvas.height);let d=Math.floor(r.x/n),b=Math.floor(r.y/n),v=Math.ceil((r.x+this.canvas.width)/n),g=Math.ceil((r.y+this.canvas.height)/n);o.textAlign="center",o.textBaseline="middle",o.font=`${Math.floor(n*.8)}px monospace`;for(let s=b;s<=g;s++)for(let l=d;l<=v;l++){if(!t.inBounds(l,s))continue;let h=m[t.get(l,s)],T=l*n-r.x,E=s*n-r.y;o.fillStyle=h.color,o.fillRect(T,E,n,n),o.fillStyle=h.fg,o.fillText(h.symbol,T+n/2,E+n/2+1)}for(let s of e){let l=s.x*n-r.x,h=s.y*n-r.y;o.fillStyle=s.color,o.fillText(s.symbol,l+n/2,h+n/2+1)}}};var x=class{constructor(){i(this,"x",0);i(this,"y",0)}follow(t,e,r,o,n,d,b){let v=t*r+r/2-o/2,g=e*r+r/2-n/2,s=Math.max(0,d*r-o),l=Math.max(0,b*r-n);this.x=Math.min(Math.max(v,0),s),this.y=Math.min(Math.max(g,0),l)}};var M=24,L={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},k:{x:0,y:-1},j:{x:0,y:1},h:{x:-1,y:0},l:{x:1,y:0},y:{x:-1,y:-1},u:{x:1,y:-1},b:{x:-1,y:1},n:{x:1,y:1}},f=class{constructor(t){i(this,"canvas");i(this,"map");i(this,"player");i(this,"renderer");i(this,"camera");i(this,"statusEl");i(this,"turnCount",0);this.canvas=t,this.map=C();let e=D(this.map);this.player=new c(e.x,e.y),this.renderer=new u(t,M),this.camera=new x,this.statusEl=document.getElementById("status"),t.width=this.map.width*M,t.height=this.map.height*M,this.bindInput(),this.render()}bindInput(){window.addEventListener("keydown",t=>{var r;let e=(r=L[t.key])!=null?r:L[t.key.toLowerCase()];e&&(t.preventDefault(),this.tryMove(e))})}tryMove(t){let e=this.player.x+t.x,r=this.player.y+t.y;if(!this.canMoveTo(e,r,t)){this.render();return}this.player.x=e,this.player.y=r,this.turnCount++,this.render()}canMoveTo(t,e,r){if(!this.map.isWalkable(t,e))return!1;if(r.x!==0&&r.y!==0){let o=this.map.isWalkable(this.player.x+r.x,this.player.y),n=this.map.isWalkable(this.player.x,this.player.y+r.y);if(!o&&!n)return!1}return!0}render(){this.camera.follow(this.player.x,this.player.y,this.renderer.tileSize,this.canvas.width,this.canvas.height,this.map.width,this.map.height),this.renderer.render(this.map,[this.player],this.camera),this.updateStatus()}updateStatus(){this.statusEl&&(this.statusEl.textContent=`\u30BF\u30FC\u30F3 ${this.turnCount}\u3000\u5EA7\u6A19 (${this.player.x}, ${this.player.y})\u3000HP ${this.player.hp}/${this.player.maxHp}`)}};var k=document.getElementById("game");if(!k)throw new Error("#game canvas \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093");new f(k);})();
+</script>
+  </body>
+</html>
